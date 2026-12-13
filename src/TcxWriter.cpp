@@ -1,4 +1,4 @@
-// Copyright (C) 2014 mru@sisyphus.teil.cc
+// Copyright (C) 2014 - 2015 mru@sisyphus.teil.cc
 //
 // linux client for crane gps watch, runtastic gps watch.
 //
@@ -13,117 +13,43 @@
 #include <algorithm>
 
 
-#include <libxml/encoding.h>
-#include <libxml/xmlwriter.h>
-
 #include "DataTypes.hpp"
 #include "Callback.hpp"
 #include "TcxWriter.hpp"
 
-std::string format_xml_exception(int code) {
-    std::ostringstream ss;
-    ss << "XML error #" << code;
-    return ss.str();
+
+TcxWriter::TcxWriter(std::string filename, bool split_by_track) 
+    : writer()
+       , filename(filename)
+       , current_wo()
+       , split_by_track(split_by_track)
+       , distance_acc(0) {
 }
 
-
-
-
-XmlFileWriter::XmlFileWriter() :w(nullptr) {
-    LIBXML_TEST_VERSION;
-}
-
-XmlFileWriter::~XmlFileWriter() {
-}
-
-void XmlFileWriter::open(const std::string& filename) {
-    std::cerr << "XmlFileWriter: writing to " << filename << std::endl;
-    w = xmlNewTextWriterFilename((filename).c_str(), 0);
-    if (w == nullptr) throw std::runtime_error("Failed to create XML writer");
-    xmlTextWriterSetIndent(w, 1);
-}
-
-bool XmlFileWriter::isOpen() {
-    return w != nullptr;
-}
-
-void XmlFileWriter::close() {
-    xmlFreeTextWriter(w);
-    w = nullptr;
-}
-
-void XmlFileWriter::startDocument(const std::string& encoding) {
-    int rc;
-    rc = xmlTextWriterStartDocument(w, NULL, encoding.c_str(), NULL);
-    if (rc < 0) throw std::runtime_error(format_xml_exception(rc));
-}
-void XmlFileWriter::endDocument() {
-    int rc;
-    rc = xmlTextWriterEndDocument(w);
-    if (rc < 0) throw std::runtime_error(format_xml_exception(rc));
-}
-
-void XmlFileWriter::startElement(const std::string& name) {
-    int rc;
-    rc = xmlTextWriterStartElement(w, BAD_CAST name.c_str());
-    if (rc < 0) throw std::runtime_error("Error XML");
-    stack.push(name);
-}
-
-void XmlFileWriter::endElement(const std::string& name) {
-    int rc;
-    rc = xmlTextWriterEndElement(w);
-    if (rc < 0) throw std::runtime_error("error");
-    if (name.size()) {
-        assert(name == stack.top());
-    }
-    stack.pop();
-}
-
-void XmlFileWriter::writeAttribute(const std::string& name, const std::string& value) {
-    int rc;
-    rc = xmlTextWriterWriteAttribute(w, BAD_CAST name.c_str(), BAD_CAST value.c_str());
-    if (rc < 0) throw std::runtime_error("Error XML");
-}
-
-void XmlFileWriter::writeElement(const std::string& name, const std::string& value) {
-    int rc;
-    rc = xmlTextWriterWriteElement(w, BAD_CAST name.c_str(), BAD_CAST value.c_str());
-    if (rc < 0) throw std::runtime_error("error");
-}
-
-
-
-
-
-
-TcxWriter::TcxWriter(std::string filename, bool split_by_track) : filename(filename), split_by_track(split_by_track) {
-}
 TcxWriter::~TcxWriter() {
     if (writer.isOpen()) {
         // XXX shouldn't happen
         writer.endDocument();
+        writer.close();
     }
 }
+
 void TcxWriter::onWatch(const WatchInfo &) {
-    if (!split_by_track) {
-        writer.open(filename);
-        writer.startDocument();
-        writer.startElement("TrainingCenterDatabase");
-        writer.writeAttribute("xmlns", "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2");
-        writer.startElement("Activities");
-    }
 }
+
 void TcxWriter::onWatchEnd(const WatchInfo &) {
-    if (!split_by_track) {
+    // only close when at least one workout was written... if the writer is open
+    if (!split_by_track && writer.isOpen()) {
         writer.endElement("Activities");
         writer.endElement("TrainingCenterDatabase");
         writer.endDocument();
+        writer.close();
     } 
 }
+
 void TcxWriter::onWorkout(const WorkoutInfo &i)  {
     if (split_by_track) {
-        std::string fn = i.start_time;
+        std::string fn = i.start_time.format_no_tz();
         fn += ".tcx";
         std::replace(fn.begin(), fn.end(), ':', '_');
         writer.open(fn);
@@ -132,60 +58,145 @@ void TcxWriter::onWorkout(const WorkoutInfo &i)  {
         writer.writeAttribute("xmlns", "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2");
         writer.startElement("Activities");
     }
+    else {
+        // open document on the first workout for non-split mode
+
+        if (!writer.isOpen()) {
+            writer.open(filename);
+            writer.startDocument();
+            writer.startElement("TrainingCenterDatabase");
+            writer.writeAttribute("xmlns", "http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2");
+            writer.startElement("Activities");
+        }
+    }
+
+    std::string sport;
+
+    // small translation profile -> tcx activity
+    // terrible but necessary: language dependent!
+    if (i.profile == "Running"
+            || i.profile == "Laufen" 
+            || i.profile == "Course" 
+            || i.profile == "Corsa" 
+            || i.profile == "Correr") {
+        sport = "Running";
+    }
+    else if (i.profile == "Cycling" 
+            || i.profile == "Radfahren" 
+            || i.profile == "Cyclisme" 
+            || i.profile == "Ciclismo") {
+        sport = "Biking";
+    }
+    else {
+        sport = "Other";
+    }
 
     current_wo = i;
     writer.startElement("Activity");
-    writer.writeAttribute("Sport", "Other");
-    writer.writeElement("Id", i.start_time);
-    writer.startElement("Lap");
-    writer.writeAttribute("StartTime", i.start_time);
-    writer.writeElement("TotalTimeSeconds", "0");
-    writer.writeElement("DistanceMeters", "0");
-      {
-        std::ostringstream ss;
-        ss<< (int)(i.calories/100);
-        writer.writeElement("Calories", ss.str());
-      }
-    writer.writeElement("Intensity", "Active");
-    writer.writeElement("TriggerMethod", "Manual");
+    writer. writeAttribute("Sport", sport);
+    writer. writeElement("Id", i.start_time.format());
 }
-void TcxWriter::onWorkoutEnd(const WorkoutInfo &)  { 
-    writer.writeElement("Notes", current_wo.start_time);
-    writer.endElement("Lap");
+
+
+struct formatHMS {
+    const GpsTime& t;
+    formatHMS(const GpsTime& t) : t(t) {}
+};
+
+static std::ostream& operator << (std::ostream &os, const formatHMS& t) {
+    os << std::setw(2) << std::setfill('0') << t.t.time.tm_hour << ":"
+        << std::setw(2) << std::setfill('0') << t.t.time.tm_min << ":"
+        << std::setw(2) << std::setfill('0') << t.t.time.tm_sec;
+    return os;
+}
+
+void TcxWriter::onWorkoutEnd(const WorkoutInfo & i)  { 
+
+    distance_acc = 0;
+
+    std::ostringstream ss;
+    ss << "Start time: " << current_wo.start_time.format() <<std::endl
+        << "Activity: " << current_wo.profile << std::endl
+        << "Avg speed (km/h): " << (double)(i.speed_avg)/10 << std::endl
+        << "Max speed (km/h): " << (double)(i.speed_max)/10 << std::endl
+        << "Calories: " << (i.calories/100) << std::endl
+        << "Min heart rate: " << (i.hr_min) << std::endl
+        << "Avg heart rate: " << (i.hr_avg) << std::endl
+        << "Max heart rate: " << (i.hr_max) << std::endl
+        << "Time below training zone: " << formatHMS(i.below_zone_time) << std::endl
+        << "Time in training zone: "  << formatHMS(i.in_zone_time) << std::endl
+        << "Time above training zone: " << formatHMS(i.above_zone_time)
+        ;
+
+    writer.  writeElement("Notes", ss.str());
     writer.endElement("Activity");
 
     if (split_by_track) {
-        writer.endElement("Activities");
+        writer. endElement("Activities");
         writer.endElement("TrainingCenterDatabase");
         writer.endDocument();
     }
 }
+
+void TcxWriter::onLap(const LapInfo &i) {
+
+    writer.startElement("Lap");
+    writer. writeAttribute("StartTime", i.start_time.format());
+    writer.writeElement("TotalTimeSeconds", std::to_string(i.lap_seconds));
+
+    //writer.writeElement("Calories", fmt() << (int)(i.calories)/100);
+    writer.writeElement("DistanceMeters", fmt() << (double)(i.distance)/10);
+    writer.writeElement("Calories", "0");
+    if (i.avg_hr > 0) {
+        writer.startElement("AverageHeartRateBpm");
+        writer.writeElement("Value", fmt() << i.avg_hr);
+        writer.endElement("AverageHeartRateBpm");
+    }
+    /*
+    if (i.max_hr > 0) {
+        writer. startElement("MaximumHeartRateBpm");
+        writer.  writeElement("Value", fmt() << i.hr_max);
+        writer. endElement("MaximumHeartRateBpm");
+    }
+    */
+    writer.writeElement("Intensity", "Active");
+    writer.writeElement("TriggerMethod", "Manual");
+}
+
+void TcxWriter::onLapEnd(const LapInfo &i) {
+    writer.writeElement("Notes", i.abs_split.format());
+    writer.endElement("Lap");
+}
+
 void TcxWriter::onTrack(const TrackInfo&) {
     writer.startElement("Track");
 }
+
 void TcxWriter::onTrackEnd(const TrackInfo&) {
     writer.endElement("Track");
 }
+
 void TcxWriter::onSample(const SampleInfo &i) { 
     writer.startElement("Trackpoint");
-    writer.writeElement("Time", i.time);
-    if (i.lon.loc != 0) {
-        writer.startElement("Position");
-        writer.writeElement("LatitudeDegrees", i.lat);
-        writer.writeElement("LongitudeDegrees", i.lon);
-        writer.endElement("Position");
-        writer.writeElement("AltitudeMeters", i.ele);
+    writer. writeElement("Time", i.time.format());
+    if (i.fix != 0) {
+        writer. startElement("Position");
+        writer.  writeElement("LatitudeDegrees", i.lat.format());
+        writer.  writeElement("LongitudeDegrees", i.lon.format());
+        writer. endElement("Position");
+        writer. writeElement("AltitudeMeters", i.ele.format());
+
+        writer. writeElement("DistanceMeters", fmt() << distance_acc);
+        distance_acc += (double)i.distance/10;
+
+        //writer. writeElement("Speed", fmt() << (double)i.speed/100);
+        //writer. writeElement("Orientation", fmt() << (int)i.orientation);
     }
     if (i.hr != 0) {
-        std::ostringstream ss;
-        ss << (int)i.hr;
-        writer.startElement("HeartRateBpm");
-        writer.writeElement("Value", ss.str());
-        writer.endElement("HeartRateBpm");
+        writer. startElement("HeartRateBpm");
+        writer.  writeElement("Value", fmt() << (int)i.hr);
+        writer. endElement("HeartRateBpm");
     }
     writer.endElement("Trackpoint");
 }
-
-void TcxWriter::onReadBlocks(int id, int count) {}
-void TcxWriter::onReadBlock(int id, int addr) {}
 
