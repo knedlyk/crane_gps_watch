@@ -10,10 +10,35 @@
 
 class SerialPort::SerialPortD {
   public:
-    ssize_t read(std::vector<unsigned char> & buf) {
-        errno = 0;
-        return ::read(fd, &buf[0], buf.size());
+ssize_t read(std::vector<unsigned char> & buf) {
+    errno = 0;
+
+    size_t total = 0;
+
+    while (total < buf.size()) {
+        ssize_t n = ::read(fd,
+                           &buf[0] + total,
+                           buf.size() - total);
+
+        if (n > 0) {
+            total += n;
+            continue;
+        }
+
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+
+        if (n < 0) {
+            return n;
+        }
+
+        // n == 0: timeout
+        break;
     }
+
+    return total;
+}
     ssize_t write(const std::vector<unsigned char> & buf) {
         return ::write(fd, &buf[0], buf.size());
     }
