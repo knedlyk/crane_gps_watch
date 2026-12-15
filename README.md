@@ -3,6 +3,8 @@ Crane GPS Watch client for Linux and Windows
 
 Copyright (C) 2014-2015 <rudolf.muehlbauer@gmail.com>
 
+Forked from Rudolf Muelbauer
+
 
 [![Build Status](https://travis-ci.org/mru00/crane_gps_watch.svg?branch=master)](https://travis-ci.org/mru00/crane_gps_watch)  [![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_SM.gif)](https://www.paypal.me/Muehlbauer)
 
@@ -91,6 +93,15 @@ the automatic port detection. If auto-detect does not work for you, please file 
 `--epo` allows you to download EPO data (MTK7d.EPO) for AGPS. This feature is still in development. 
 I still don't know the proper way to obtain MTK7d.EPO files. The article https://geekblog.kevredon.org/?p=556 lists
 one server.
+
+Update 13.12.2026 (knedlyk): New mechanism for EPO-II format was implemented. You can download new EPO data http://epodownload.mediatek.com/EPO.DAT 
+and then upload it to the watch using `--epo` option. I use the following script:
+```
+# get_gpx.sh
+#!/bin/bash
+wget -O EPO.DAT http://epodownload.mediatek.com/EPO.DAT
+crane_gps_watch_client --device /dev/ttyUSB0 --epo EPO.DAT --split
+```
 
 
 Enjoy!
