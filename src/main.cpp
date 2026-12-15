@@ -73,14 +73,12 @@ int main(int argc, char** argv) {
         std::string device_fn;
         std::string output_fn;
         std::string epo_fn;
-        std::string epo_dump_fn;
         opterr = 0;
         while (1) {
             static struct option long_options[] = {
                   {"help", no_argument, 0, 'h'},
                   {"output", required_argument, 0, 'f'},
                   {"epo", required_argument, 0, 'e'},
-                  {"dump-epo", required_argument, 0, 'D'},
                   {"clear", no_argument, 0, 'c'},
                   {"device", required_argument, 0, 'd'},
                   {"from_image", required_argument, 0, 'i'},
@@ -130,9 +128,6 @@ int main(int argc, char** argv) {
                 break;
               case 'e':
                 epo_fn = optarg;
-                break;
-              case 'D':
-                epo_dump_fn = optarg;
                 break;
               case 's':
                 if (!output_fn.empty()) {
@@ -216,12 +211,6 @@ int main(int argc, char** argv) {
             std::cerr << "downloading EPO data" << std::endl;
             watch.downloadEPO(epo_fn);
             std::cerr << "downloading EPO data: done" << std::endl;
-        }
-
-        if (! epo_dump_fn.empty() ) {
-            std::cerr << "dumping EPO flash" << std::endl;
-            watch.dumpEPO(epo_dump_fn);
-            std::cerr << "dumping EPO flash: done" << std::endl;
         }
 
         return 0;

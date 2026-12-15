@@ -26,6 +26,10 @@
 
 #include "Watch.hpp"
 
+#ifndef __MINGW32__
+#include <unistd.h>
+#endif
+
 
 static int16_t parse_int16(WatchMemoryBlock::mem_it_t it) {
     return *it + ( *(it+1) << 8 );
@@ -82,20 +86,21 @@ void Watch::clearWorkouts() {
 void Watch::downloadEPO(const std::string& epo_fn) {
     // MediaTek EPO-II support for current EPO.DAT files.
     //
-    // EPO-II:
+    // EPO-II layout:
     //   32 satellite records per 6-hour set
     //   72 bytes per satellite record
     //   2304 bytes per set
     //
-    // Stored MTK packet:
+    // MTK binary EPO packet:
     //   04 24 e3 00 d2 02 <seq_lo> <seq_hi>
     //   2 * 72 bytes EPO-II data
     //   72 bytes zero padding
     //   XOR checksum
     //   0d 0a
     //
-    // Watch EPO area: blocks 0xe6..0xf3 = 57344 bytes.
-    // 15 complete sets fit: 240 data frames + one terminator.
+    // The watch reserves blocks 0xe6..0xf3 (57344 bytes) for EPO.
+    // 15 complete EPO-II sets fit safely:
+    //   15 * 16 * 227 + 227 terminator + 44 metadata = 54751 bytes.
 
     const size_t epo_set_size = 2304;
     const size_t sat_size = 72;
@@ -104,9 +109,13 @@ void Watch::downloadEPO(const std::string& epo_fn) {
     const size_t frames_per_set = sats_per_set / sats_per_frame;
     const size_t frame_size = 227;
     const size_t max_sets = 15;
+
+    // MediaTek's EPO timestamps as displayed by epoinfo correspond to
+    // this Unix offset for the current EPO-II files.
     const time_t gps_epoch_offset = 315964786;
 
-    std::ifstream epo(epo_fn.c_str(), std::ios_base::in | std::ios_base::binary);
+    std::ifstream epo(epo_fn.c_str(),
+                      std::ios_base::in | std::ios_base::binary);
     if (!epo.good()) {
         throw std::runtime_error("Failed to open EPO file");
     }
@@ -129,7 +138,7 @@ void Watch::downloadEPO(const std::string& epo_fn) {
             "Failed to parse EPO-II file: fewer than 15 complete sets");
     }
 
-    // EPO-II records in one set repeat the same 3-byte GPS-hour value.
+    // EPO-II records within one set repeat the same 3-byte GPS-hour value.
     unsigned char probe[75];
     epo.read(reinterpret_cast<char*>(probe), sizeof(probe));
     if (!epo ||
@@ -277,6 +286,8 @@ void Watch::downloadEPO(const std::string& epo_fn) {
                 *it++ = real_data[i];
             }
 
+            // Current MT3339 EPO-II framing carries two 72-byte records
+            // and pads the third 72-byte slot with zeroes.
             for (size_t i = 0; i < sat_size; ++i) {
                 *it++ = 0x00;
             }
@@ -327,6 +338,8 @@ void Watch::downloadEPO(const std::string& epo_fn) {
     *it++ = 0x0d;
     *it++ = 0x0a;
 
+    // Preserve the original 44-byte watch metadata at its original fixed
+    // location: the final 44 bytes of blocks 0xe6..0xf3.
     static const unsigned char metadata[44] = {
         0x2C,0x01,0x00,0x00, 0x00,0x00,0x00,0x00,
         0x0D,0x00,0x00,0x00, 0xF3,0x00,0x00,0x00,
@@ -344,41 +357,14 @@ void Watch::downloadEPO(const std::string& epo_fn) {
               << " bytes unused before metadata"
               << std::endl;
 
-writeBlock(mb);
+    writeBlock(mb);
 
-std::cout << "EPO-II flash write completed successfully." << std::endl;
-
-// Some firmware variants do not acknowledge this command.
-// It only appears to update the menu-displayed AGPS expiry date.
-// device->setEpoEol(epo_eol.tm_year - 100,
-//                   epo_eol.tm_mon + 1,
-//                   epo_eol.tm_mday);
+    // Some KRIP firmware versions do not acknowledge the setEpoEol()
+    // command, so do not send it here.  The EPO flash data itself has
+    // already been written successfully at this point.
+    std::cout << "EPO-II flash write completed successfully." << std::endl;
 }
 
-
-
-
-void Watch::dumpEPO(const std::string& output_fn) {
-    WatchMemoryBlock mb(0xe6, 1 + 0xf3 - 0xe6);
-    readBlock(mb);
-
-    std::ofstream out(output_fn.c_str(),
-                      std::ios_base::out | std::ios_base::binary | std::ios_base::trunc);
-    if (!out.good()) {
-        throw std::runtime_error("Failed to open EPO dump output file");
-    }
-
-    out.write(reinterpret_cast<const char*>(&mb.memory[0]),
-              static_cast<std::streamsize>(mb.memory.size()));
-    if (!out.good()) {
-        throw std::runtime_error("Failed while writing EPO dump");
-    }
-
-    out.close();
-    std::cout << "Dumped EPO flash blocks 0xe6..0xf3 to "
-              << output_fn << " (" << mb.memory.size() << " bytes)"
-              << std::endl;
-}
 
 
 void Watch::parseGpsEle(GpsEle& l, WatchMemoryBlock::mem_it_t it) {
@@ -984,33 +970,34 @@ void Watch::readBlock(WatchMemoryBlock& b) {
 }
 
 void Watch::writeBlock(WatchMemoryBlock& b) {
-    // read b.count bytes from block# b.id
     const unsigned readSize = 0x80;
     const unsigned rcount = b.blockSize / readSize;
 
     WatchMemoryBlock::mem_it_t mem_it = b.memory.begin();
+
     for (unsigned block = 0; block < b.count; block++) {
+        unsigned block_start = (b.id + block) * b.blockSize;
 
-
-        unsigned block_start = (b.id+block)*b.blockSize;
-
-        // enables clear flash, clearFlash2 fails without clearFlash1
         device->clearFlash1();
-
-        // really clears flash - everything, also settings
         device->clearFlash2(block_start);
 
-
         for (unsigned nbyte = 0; nbyte < rcount; nbyte++) {
-
-            // special case for write settings after flash clear:
-            // only download the first 0x100 bytes, not the full segment
-
             if (mem_it >= b.memory.end()) return;
 
-            device->writeMemory(block_start + nbyte*readSize, readSize, &*mem_it);
+            device->writeMemory(
+                block_start + nbyte * readSize,
+                readSize,
+                &*mem_it
+            );
+
             mem_it += readSize;
         }
+
+//#ifndef __MINGW32__
+//        // Some KRIP firmware needs a short settling interval after
+//        // programming a complete 4 KiB flash block before the next erase.
+//        usleep(250000); // 100 ms
+//#endif
     }
 }
 

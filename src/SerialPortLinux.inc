@@ -6,38 +6,41 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <termios.h>
+#include <poll.h>
 
 
 class SerialPort::SerialPortD {
   public:
-ssize_t read(std::vector<unsigned char> & buf) {
+ssize_t read(std::vector<unsigned char>& buf) {
     errno = 0;
 
-    size_t total = 0;
+    struct pollfd pfd;
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
 
-    while (total < buf.size()) {
-        ssize_t n = ::read(fd,
-                           &buf[0] + total,
-                           buf.size() - total);
+    int ret;
 
-        if (n > 0) {
-            total += n;
-            continue;
-        }
+    do {
+        ret = ::poll(&pfd, 1, 5000);   // 5 seconds
+    } while (ret < 0 && errno == EINTR);
 
-        if (n < 0 && errno == EINTR) {
-            continue;
-        }
-
-        if (n < 0) {
-            return n;
-        }
-
-        // n == 0: timeout
-        break;
+    if (ret < 0) {
+        return -1;
     }
 
-    return total;
+    if (ret == 0) {
+        // Real timeout: no serial data became available for 5 seconds.
+        errno = ETIMEDOUT;
+        return -1;
+    }
+
+    if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+        errno = EIO;
+        return -1;
+    }
+
+    return ::read(fd, &buf[0], buf.size());
 }
     ssize_t write(const std::vector<unsigned char> & buf) {
         return ::write(fd, &buf[0], buf.size());

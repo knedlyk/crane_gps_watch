@@ -39,13 +39,32 @@ void SerialPort::read(std::vector<unsigned char>& buf) {
     if (!d->isopen()) {
         throw std::runtime_error("trying to read from closed serial port");
     }
-    ssize_t nread = d->read(buf);
-    if ( nread != (ssize_t)buf.size() ) {
-        std::stringstream ss;
-        ss << "Serial link: failed to read expected number of bytes"
-          << " expected: " << (int) buf.size()
-          << " actual: " << (int) nread;
-        throw std::runtime_error(d->formatLastError(ss.str()));
+
+    size_t total = 0;
+
+    while (total < buf.size()) {
+        std::vector<unsigned char> chunk(buf.size() - total);
+        ssize_t nread = d->read(chunk);
+
+        if (nread < 0) {
+            std::stringstream ss;
+            ss << "Serial link: read failed after "
+               << total << " of " << buf.size() << " bytes";
+            throw std::runtime_error(d->formatLastError(ss.str()));
+        }
+
+        if (nread == 0) {
+            std::stringstream ss;
+            ss << "Serial link: timeout after "
+               << total << " of " << buf.size() << " bytes";
+            throw std::runtime_error(ss.str());
+        }
+
+        for (ssize_t i = 0; i < nread; ++i) {
+            buf[total + i] = chunk[i];
+        }
+
+        total += static_cast<size_t>(nread);
     }
 }
 
@@ -53,9 +72,26 @@ void SerialPort::write(const std::vector<unsigned char>& buf) {
     if (!d->isopen()) {
         throw std::runtime_error("trying to write on closed serial port");
     }
-    ssize_t nwrite = d->write(buf);
-    if ( nwrite != (ssize_t)buf.size() ) {
-        throw std::runtime_error(d->formatLastError("Serial link: failed to write expected number of bytes"));
+
+    size_t total = 0;
+
+    while (total < buf.size()) {
+        std::vector<unsigned char> chunk(buf.begin() + total, buf.end());
+        ssize_t nwrite = d->write(chunk);
+
+        if (nwrite < 0) {
+            throw std::runtime_error(
+                d->formatLastError("Serial link: write failed"));
+        }
+
+        if (nwrite == 0) {
+            std::stringstream ss;
+            ss << "Serial link: write returned zero after "
+               << total << " of " << buf.size() << " bytes";
+            throw std::runtime_error(ss.str());
+        }
+
+        total += static_cast<size_t>(nwrite);
     }
 }
 

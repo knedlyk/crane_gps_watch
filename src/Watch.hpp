@@ -23,7 +23,6 @@ class Watch {
     void parse();
     void clearWorkouts();
     void downloadEPO(const std::string& epo_fn);
-    void dumpEPO(const std::string& output_fn);
   private:
 
     void parseGpsEle(GpsEle& l, WatchMemoryBlock::mem_it_t it);
