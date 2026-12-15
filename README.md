@@ -276,3 +276,19 @@ Thanks:
 * Wolfram
 * Peter
 * All contributors!
+-gps-watch-reader), support for W Kalenji 300, CW Kalenji 700, On Move 500, On Move 700, Kaymaze 700
+* [crane-gps-watch](https://github.com/mru00/GpsWatch), reverse engineering repository of this project, written in perl, easy to hack&test stuff.
+
+
+Uses:
+* [genx xml library](http://www.tbray.org/ongoing/When/200x/2004/02/20/GenxStatus).
+* Inno setup
+
+
+Thanks:
+-------
+
+* Yarema
+* Wolfram
+* Peter
+* All contributors!
