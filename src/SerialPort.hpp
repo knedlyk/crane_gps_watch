@@ -13,6 +13,7 @@
 class SerialPort {
   public:
     SerialPort();
+    ~SerialPort();
     bool isOpen();
     void open(const std::string& filename);
     void close();
@@ -22,7 +23,7 @@ class SerialPort {
     static std::list<std::string> enumeratePorts();
   private:
     class SerialPortD;
-    std::auto_ptr<SerialPortD> d;
+    std::unique_ptr<SerialPortD> d;
 };
 
 std::string formatLastError(const std::string& msg);

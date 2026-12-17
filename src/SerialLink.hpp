@@ -23,7 +23,10 @@ class SerialLink : public DeviceInterface {
     std::string readVersion2() override;
     void clearFlash1() override;
     void clearFlash2(unsigned int segment) override;
-    void setEpoEol(unsigned char year, unsigned char month, unsigned char day);
+    void setEpoEol(unsigned char year, unsigned char month, unsigned char day) override;
+    void finalizeEpoUpload(unsigned addr, const std::vector<unsigned char>& expected,
+                           unsigned char year, unsigned char month,
+                           unsigned char day) override;
 
   private:
 

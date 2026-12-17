@@ -7,6 +7,7 @@
 
 
 #include <string>
+#include <vector>
 
 
 class DeviceInterface {
@@ -35,4 +36,12 @@ class DeviceInterface {
     virtual void clearFlash2(unsigned int segment) = 0;
 
     virtual void setEpoEol(unsigned char, unsigned char, unsigned char) = 0;
+
+    // Real serial devices can verify and finalize the upload in a fresh
+    // session. The image backend retains its original no-op date handling.
+    virtual void finalizeEpoUpload(unsigned, const std::vector<unsigned char>&,
+                                   unsigned char year, unsigned char month,
+                                   unsigned char day) {
+        setEpoEol(year, month, day);
+    }
 };

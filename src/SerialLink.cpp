@@ -10,6 +10,8 @@
 #include <stdexcept>
 #include <sstream>
 #include <fstream>
+#include <chrono>
+#include <thread>
 
 #include <cstring>
 
@@ -37,6 +39,9 @@ void SerialLink::readMemory(unsigned addr, unsigned count, unsigned char* it) {
     tx[3] = count;
     sendCommand(0x12, tx);
     receiveReply(0x13, rx);
+    if (rx.size() != count) {
+        throw std::runtime_error("Serial link: unexpected readMemory reply length");
+    }
     std::copy(rx.begin(), rx.end(), it);
 }
 
@@ -112,6 +117,49 @@ void SerialLink::setEpoEol(unsigned char year, unsigned char month, unsigned cha
     data[2] = day;
     sendCommand(0x2e, data);
     receiveReply(0x2f, tmp);
+    if (!tmp.empty()) {
+        throw std::runtime_error("Serial link: unexpected AGPS expiry reply payload");
+    }
+}
+
+
+void SerialLink::finalizeEpoUpload(unsigned addr,
+        const std::vector<unsigned char>& expected, unsigned char year,
+        unsigned char month, unsigned char day) {
+    // The expiry command was acknowledged on Ver1.20 after reconnecting and
+    // reading back the flash, but sometimes timed out immediately after a
+    // write. Repeat the successful sequence; the settling delay is conservative.
+    std::cout << "Waiting 2 seconds and reconnecting before AGPS expiry update..."
+              << std::endl;
+    port.close();
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    port.open(filename);
+    std::cout << "Watch firmware: " << readVersion() << std::endl;
+
+    const size_t chunk_size = 128;
+    std::vector<unsigned char> actual(chunk_size);
+    std::cout << "Verifying EPO flash readback..." << std::endl;
+    for (size_t offset = 0; offset < expected.size(); offset += chunk_size) {
+        const size_t n = std::min(chunk_size, expected.size() - offset);
+        readMemory(addr + static_cast<unsigned>(offset),
+                   static_cast<unsigned>(n), actual.data());
+        if (!std::equal(actual.begin(), actual.begin() + n,
+                        expected.begin() + offset)) {
+            std::ostringstream msg;
+            msg << "EPO flash readback mismatch at address 0x" << std::hex
+                << addr + offset << "; AGPS expiry not changed";
+            throw std::runtime_error(msg.str());
+        }
+    }
+    std::cout << std::dec << "EPO flash readback: exact match (" << expected.size()
+              << " bytes)" << std::endl;
+    std::cout << "Updating AGPS expiry to " << unsigned(year) + 2000 << "-"
+              << std::setw(2) << std::setfill('0') << unsigned(month) << "-"
+              << std::setw(2) << unsigned(day) << std::setfill(' ') << "..."
+              << std::endl;
+    // Do not retry an uncertain update or rewrite the flash.
+    setEpoEol(year, month, day);
+    std::cout << "AGPS expiry update acknowledged (0x2f)." << std::endl;
 }
 
 

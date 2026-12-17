@@ -3,8 +3,6 @@ Crane GPS Watch client for Linux and Windows
 
 Copyright (C) 2014-2015 <rudolf.muehlbauer@gmail.com>
 
-Forked from Rudolf Muelbauer
-
 
 [![Build Status](https://travis-ci.org/mru00/crane_gps_watch.svg?branch=master)](https://travis-ci.org/mru00/crane_gps_watch)  [![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_SM.gif)](https://www.paypal.me/Muehlbauer)
 
@@ -93,15 +91,6 @@ the automatic port detection. If auto-detect does not work for you, please file 
 `--epo` allows you to download EPO data (MTK7d.EPO) for AGPS. This feature is still in development. 
 I still don't know the proper way to obtain MTK7d.EPO files. The article https://geekblog.kevredon.org/?p=556 lists
 one server.
-
-Update 13.12.2026 (knedlyk): New mechanism for EPO-II format was implemented. You can download new EPO data http://epodownload.mediatek.com/EPO.DAT 
-and then upload it to the watch using `--epo` option. I use the following script:
-```
-# get_gpx.sh
-#!/bin/bash
-wget -O EPO.DAT http://epodownload.mediatek.com/EPO.DAT
-crane_gps_watch_client --device /dev/ttyUSB0 --epo EPO.DAT --split
-```
 
 
 Enjoy!
@@ -272,22 +261,6 @@ Technical links:
 Similar projects:
 
 * [Kalenji gps watch reader](https://code.google.com/p/kalenji-gps-watch-reader), support for W Kalenji 300, CW Kalenji 700, On Move 500, On Move 700, Kaymaze 700
-* [crane-gps-watch](https://github.com/mru00/GpsWatch), reverse engineering repository of this project, written in perl, easy to hack&test stuff.
-
-
-Uses:
-* [genx xml library](http://www.tbray.org/ongoing/When/200x/2004/02/20/GenxStatus).
-* Inno setup
-
-
-Thanks:
--------
-
-* Yarema
-* Wolfram
-* Peter
-* All contributors!
--gps-watch-reader), support for W Kalenji 300, CW Kalenji 700, On Move 500, On Move 700, Kaymaze 700
 * [crane-gps-watch](https://github.com/mru00/GpsWatch), reverse engineering repository of this project, written in perl, easy to hack&test stuff.
 
 
