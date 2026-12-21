@@ -2,6 +2,7 @@
 
 bin_PROGRAMS = crane_gps_watch_client
 crane_gps_watch_client_SOURCES = main.cpp \
+ FirmwareUpload.cpp FirmwareUpload.hpp \
  GpsLint.cpp XmlFileWriter.cpp ImageWriter.cpp \
  DebugWriter.cpp DataTypes.cpp MemoryBlock.cpp \
  ImageLink.cpp SerialLink.cpp SerialPort.cpp TcxWriter.cpp Watch.cpp \

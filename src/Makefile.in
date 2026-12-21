@@ -98,6 +98,7 @@ am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(bindir)"
 PROGRAMS = $(bin_PROGRAMS)
 am_crane_gps_watch_client_OBJECTS =  \
 	crane_gps_watch_client-main.$(OBJEXT) \
+	crane_gps_watch_client-FirmwareUpload.$(OBJEXT) \
 	crane_gps_watch_client-GpsLint.$(OBJEXT) \
 	crane_gps_watch_client-XmlFileWriter.$(OBJEXT) \
 	crane_gps_watch_client-ImageWriter.$(OBJEXT) \
@@ -317,6 +318,7 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 crane_gps_watch_client_SOURCES = main.cpp \
+ FirmwareUpload.cpp FirmwareUpload.hpp \
  GpsLint.cpp XmlFileWriter.cpp ImageWriter.cpp \
  DebugWriter.cpp DataTypes.cpp MemoryBlock.cpp \
  ImageLink.cpp SerialLink.cpp SerialPort.cpp TcxWriter.cpp Watch.cpp \
@@ -486,6 +488,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/crane_gps_watch_client-Watch.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/crane_gps_watch_client-XmlFileWriter.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/crane_gps_watch_client-main.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/genx.Po@am__quote@
 
 .c.o:
@@ -529,6 +532,20 @@ crane_gps_watch_client-main.obj: main.cpp
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='main.cpp' object='crane_gps_watch_client-main.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -c -o crane_gps_watch_client-main.obj `if test -f 'main.cpp'; then $(CYGPATH_W) 'main.cpp'; else $(CYGPATH_W) '$(srcdir)/main.cpp'; fi`
+
+crane_gps_watch_client-FirmwareUpload.o: FirmwareUpload.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -MT crane_gps_watch_client-FirmwareUpload.o -MD -MP -MF $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Tpo -c -o crane_gps_watch_client-FirmwareUpload.o `test -f 'FirmwareUpload.cpp' || echo '$(srcdir)/'`FirmwareUpload.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Tpo $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='FirmwareUpload.cpp' object='crane_gps_watch_client-FirmwareUpload.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -c -o crane_gps_watch_client-FirmwareUpload.o `test -f 'FirmwareUpload.cpp' || echo '$(srcdir)/'`FirmwareUpload.cpp
+
+crane_gps_watch_client-FirmwareUpload.obj: FirmwareUpload.cpp
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -MT crane_gps_watch_client-FirmwareUpload.obj -MD -MP -MF $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Tpo -c -o crane_gps_watch_client-FirmwareUpload.obj `if test -f 'FirmwareUpload.cpp'; then $(CYGPATH_W) 'FirmwareUpload.cpp'; else $(CYGPATH_W) '$(srcdir)/FirmwareUpload.cpp'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Tpo $(DEPDIR)/crane_gps_watch_client-FirmwareUpload.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='FirmwareUpload.cpp' object='crane_gps_watch_client-FirmwareUpload.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -c -o crane_gps_watch_client-FirmwareUpload.obj `if test -f 'FirmwareUpload.cpp'; then $(CYGPATH_W) 'FirmwareUpload.cpp'; else $(CYGPATH_W) '$(srcdir)/FirmwareUpload.cpp'; fi`
 
 crane_gps_watch_client-GpsLint.o: GpsLint.cpp
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(crane_gps_watch_client_CXXFLAGS) $(CXXFLAGS) -MT crane_gps_watch_client-GpsLint.o -MD -MP -MF $(DEPDIR)/crane_gps_watch_client-GpsLint.Tpo -c -o crane_gps_watch_client-GpsLint.o `test -f 'GpsLint.cpp' || echo '$(srcdir)/'`GpsLint.cpp

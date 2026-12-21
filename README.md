@@ -28,7 +28,7 @@ As the watch is commonly rebranded, the following watches might just work:
 * [New Balance NX990](http://www.amazon.com/New-Balance-Watches-Cardio-Trainer/dp/B009H9RRBU)
 
 
-I guess that all GPS watches delivered with "GPS Master" software work. Please understand that this tool will not provide firmware updates for your watch. Check for updates with the original software.
+I guess that all GPS watches delivered with "GPS Master" software work. The client does not download firmware from the Internet. A restricted, local FW2 update mode is available on Linux for the files listed below.
 
 
 [Krippl Watches](http://www.krippl-watches.com/en/wrist-watch/) is probably the importer/brander of the Crane watch.
@@ -93,6 +93,122 @@ I still don't know the proper way to obtain MTK7d.EPO files. The article https:/
 one server.
 
 
+Firmware updates (Linux, experimental client)
+---------------------------------------------
+
+The firmware uploader implements the GPS Master **Method1** protocol for
+the NB 900 GPS / Crane watch. It uses a local FW2 file, not a server. It
+runs independently from workout and AGPS operations and does not require
+Python or GPS Master. The C++ uploader has been checked against the
+official serial capture and a simulated device; the predecessor Python
+uploader was tested on a physical watch. The C++ uploader still needs
+physical-watch testing.
+
+### Firmware options
+
+| Option | Description |
+| --- | --- |
+| `--firmware FILE.fw2` | Select a local FW2 image and enable firmware mode. Without `--device`, validate only the file. With an explicit device, perform a read-only compatibility preflight. Does not write firmware by itself. |
+| `--device /dev/ttyUSB0` | Select the connected watch explicitly. Required for backup or flashing; `auto` is not accepted in firmware mode. |
+| `--firmware-backup FILE.bin` | Read all 1 MiB of the watch's flash into a new local file, sync it to disk and verify its contents. Requires `--device`; mandatory for `--flash-firmware`. Existing files are never overwritten. The backup is not a flashable FW2 image. |
+| `--flash-firmware` | Execute the Method1 update. Requires `--firmware`, an explicit `--device`, a new `--firmware-backup` file and typed interactive confirmation. |
+| `--allow-cross-flash` | Permit a target model code or hardware revision suffix different from the one stored in the watch. Requires `--firmware` and an explicit `--device`. Works for read-only preflight as well as an actual update. Does not bypass the file or device checks and does not imply `--flash-firmware`. Use only after verifying hardware compatibility. |
+
+### Supported images
+
+Firmware files are not included. The uploader accepts arbitrary original or
+custom FW2 v1.3 images in the supported Method1 layout: 151808 bytes
+(256-byte header, 8 KiB plaintext stage, 120 KiB encoded program and
+20 KiB language resources). It validates header fields, the container
+checksum, the decoded program checksum, the embedded model/version
+against the header, and the MCU protection bytes (which must be all FF).
+The supported decoder table is located automatically inside the stage.
+A file's SHA-256 is printed for identification only, **not** used as a
+firmware allowlist or proof of authenticity.
+
+Original KRIP0/DLES0 1.20.22 images, KRIP0 1.20.18 and the experimental
+DLES0 rollover V2 image meet these checks. Other model codes or version
+numbers may also meet the checks, but that does not prove that the file
+will work on a particular watch. The earlier rollover V1 image is
+rejected because it changes the MCU protection bytes.
+
+The uploader does not support other FW2 sizes (including images without
+language resources), unknown encodings or other update methods. It
+requires the recognized serial protocol, capability reply and settings
+layout.
+
+### Examples
+
+Validate a local file without opening a watch:
+
+```bash
+crane_gps_watch_client --firmware 1.20.22_DLES0_00.fw2
+```
+
+Check watch compatibility (read-only; explicitly select the serial device):
+
+```bash
+crane_gps_watch_client --device /dev/ttyUSB0 \
+    --firmware 1.20.22_DLES0_00.fw2
+```
+
+Create a full 1 MiB flash dump without writing to the watch:
+
+```bash
+crane_gps_watch_client --device /dev/ttyUSB0 \
+    --firmware 1.20.22_DLES0_00.fw2 \
+    --firmware-backup preflight.bin
+```
+
+A physical firmware update is dangerous: interruption or an incompatible
+device can permanently brick the watch. Workout indexes, AGPS and
+settings may be reset. Export workouts separately. Fully charge the
+watch, connect only that watch, close other serial applications, and
+disable system suspend before starting. The flash backup contains private
+data and is not guaranteed to provide a recovery path.
+
+To intentionally write the firmware:
+
+```bash
+crane_gps_watch_client --device /dev/ttyUSB0 \
+    --firmware 1.20.22_DLES0_00.fw2 \
+    --firmware-backup before-update.bin \
+    --flash-firmware
+```
+
+The backup filename must not exist. The client verifies the entire
+backup before asking you to type `FLASH 1.20.22_DLES0_00` in the
+terminal. Any different answer cancels the update. Do not disconnect
+or reset the watch while the update or reboot is in progress. Do not
+retry blindly after a write-phase error. The final checksum ACK does
+not prove successful activation; check the firmware version, date
+and GPS after reboot. To return from rollover V2 to the official DLES0
+firmware on an operational watch, use the official DLES0 FW2 and another
+new backup filename. A backup image itself is **not** a FW2 file.
+
+By default, the model code and revision suffix must match the installed
+firmware. To explicitly permit a different model/revision, add
+`--allow-cross-flash` to the preflight or actual update command. This does
+not bypass any file, checksum, serial protocol or settings-layout checks.
+**Cross-flashing can permanently brick an apparently identical watch.**
+Only use this option if you have independently verified the hardware
+compatibility. For a KRIP0 to DLES0 update, for example:
+
+```bash
+crane_gps_watch_client --device /dev/ttyUSB0 \
+    --firmware 1.20.22_DLES0_00.fw2 \
+    --firmware-backup before-crossflash.bin \
+    --allow-cross-flash --flash-firmware
+```
+
+The required confirmation for a cross-flash identifies both the source
+and the target version, e.g.
+`CROSSFLASH 1.20.22_KRIP0_00 TO 1.20.22_DLES0_00`.
+An ordinary `FLASH ...` confirmation will not be accepted.
+
+Firmware mode cannot be combined with `--epo`, `--clear`, workout output
+or image options. It never uses automatic device detection.
+
 Enjoy!
 
 
@@ -100,10 +216,11 @@ Disclaimer:
 -----------
 
 Please note that I (the developer) am not affiliated with any of the
-manufacturers listed. The protocol is implemented completely clean-room
+manufacturers listed. The original workout protocol was implemented completely clean-room
 only by observing the behaviour of the watch, without any attempts to 
-infringe copyrighted material. The original software and firmware 
-was not reverse engineered in any way.
+infringe copyrighted material. This statement pertains to the original workout client. The added firmware
+mode is based on the observed Method1 update exchange and analysis of the
+FW2 format.
 
 
 All trademarks mentioned belong to their owners, third party brands, product names, trade names, corporate names and company names mentioned may be trademarks of their respective owners or registered trademarks of other companies and are used for purposes of explanation and to the owner's benefit, without implying a violation of copyright law.

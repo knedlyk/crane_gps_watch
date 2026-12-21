@@ -431,7 +431,7 @@ TESTS = 000_help.sh \
 				008_lint_images.sh \
 				009_expect_coordinates.sh \
 				011_assert_profile.sh \
-				012_dst_time.sh 013_languages.sh 014_lap_count.sh
+				012_dst_time.sh 013_languages.sh 014_lap_count.sh 015_firmware_args.sh
 
 
 # variables to be used in test scripts:
@@ -717,6 +717,13 @@ recheck: all
 014_lap_count.sh.log: 014_lap_count.sh
 	@p='014_lap_count.sh'; \
 	b='014_lap_count.sh'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+015_firmware_args.sh.log: 015_firmware_args.sh
+	@p='015_firmware_args.sh'; \
+	b='015_firmware_args.sh'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

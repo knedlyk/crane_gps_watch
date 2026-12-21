@@ -12,7 +12,7 @@ TESTS = 000_help.sh \
 				008_lint_images.sh \
 				009_expect_coordinates.sh \
 				011_assert_profile.sh \
-				012_dst_time.sh 013_languages.sh 014_lap_count.sh
+				012_dst_time.sh 013_languages.sh 014_lap_count.sh 015_firmware_args.sh
 
 # not passing:
 XFAIL_TESTS = 

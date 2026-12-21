@@ -30,6 +30,7 @@
 #include "SerialLink.hpp"
 #include "ImageLink.hpp"
 #include "SerialPort.hpp"
+#include "FirmwareUpload.hpp"
 
 
 std::shared_ptr<DeviceInterface> scan_serial_ports() {
@@ -73,6 +74,9 @@ int main(int argc, char** argv) {
         std::string device_fn;
         std::string output_fn;
         std::string epo_fn;
+        std::string firmware_fn, firmware_backup_fn;
+        bool firmware_requested = false, flash_firmware = false;
+        bool workout_option = false, allow_cross_flash = false;
         opterr = 0;
         while (1) {
             static struct option long_options[] = {
@@ -87,6 +91,10 @@ int main(int argc, char** argv) {
                   {"verbose", no_argument, 0, 'v'},
                   {"version", no_argument, 0, 'w'},
                   {"lint", no_argument, 0, 'l'},
+                  {"firmware", required_argument, 0, 1000},
+                  {"firmware-backup", required_argument, 0, 1001},
+                  {"flash-firmware", no_argument, 0, 1002},
+                  {"allow-cross-flash", no_argument, 0, 1003},
                   {0, 0, 0, 0}
             };
 
@@ -94,6 +102,8 @@ int main(int argc, char** argv) {
             int c = getopt_long(argc, argv, ":h", long_options, &option_index);
             if (c == -1) break;
 
+            if (c == 'c' || c == 'e' || c == 's' || c == 'f' ||
+                c == 'i' || c == 't' || c == 'l') workout_option = true;
             switch (c) {
               case ':':
                 std::cerr << "missing argument" << std::endl;
@@ -107,6 +117,14 @@ int main(int argc, char** argv) {
                   "crane_gps_watch_client --help\n"
                   "\n"
                   "crane_gps_watch_client [--clear] [--epo epo-filename] [--output output-filename | --split] [--device auto | --from_image image-file] [--to_image image-file] [--verbose]\n" 
+                  "\n"
+                  "crane_gps_watch_client --firmware file.fw2 [--device /dev/ttyUSB0] [--firmware-backup new-file.bin] [--flash-firmware] [--allow-cross-flash]\n"
+                  "  --firmware: validate a local FW2 v1.3 image; read-only preflight if --device is specified.\n"
+                  "  --firmware-backup: save and verify full 1 MiB flash to a NEW file (requires explicit device).\n"
+                  "  --flash-firmware: write firmware (Linux); requires firmware, explicit device, backup and confirmation.\n"
+                  "  --allow-cross-flash: permit a different model/revision; still needs device and all checks.\n"
+                  "                     Actual writing still requires --flash-firmware and confirmation.\n"
+                  "  Firmware mode cannot be combined with workout/AGPS/image options.\n"
                   "\n"
                   "See README.md or https://github.com/mru00/crane_gps_watch for details\n"
                   "Send bugreports to " PACKAGE_BUGREPORT
@@ -156,10 +174,37 @@ int main(int argc, char** argv) {
               case 'l':
                 do_lint = true;
                 break;
+              case 1000:
+                if (firmware_requested || !*optarg)
+                    throw std::runtime_error("--firmware requires exactly one nonempty filename");
+                firmware_requested = true;
+                firmware_fn = optarg;
+                break;
+              case 1001:
+                if (!firmware_backup_fn.empty() || !*optarg)
+                    throw std::runtime_error("--firmware-backup requires exactly one nonempty filename");
+                firmware_backup_fn = optarg;
+                break;
+              case 1002:
+                flash_firmware = true;
+                break;
+              case 1003:
+                allow_cross_flash = true;
+                break;
               default:
                 std::cerr << "unknown option" << std::endl;
                 exit(EXIT_FAILURE);
             }
+        }
+
+        // Firmware mode must not open the workout parser or autodetect a watch.
+        if (firmware_requested || flash_firmware || allow_cross_flash || !firmware_backup_fn.empty()) {
+            if (!firmware_requested)
+                throw std::runtime_error("--firmware is required for firmware mode");
+            if (workout_option || optind != argc)
+                throw std::runtime_error("firmware mode cannot be combined with workout/AGPS/image options or positional arguments");
+            runFirmwareUpload(firmware_fn, device_fn, firmware_backup_fn, flash_firmware, allow_cross_flash);
+            return 0;
         }
 
         if (device_fn.empty()) {
