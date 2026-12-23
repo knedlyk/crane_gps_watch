@@ -202,6 +202,16 @@ void Watch::downloadEPO(const std::string& epo_fn) {
     *it++ = 0x00; *it++ = 0x00; *it++ = 0x00; *it++ = 0x00;
     *it++ = 0x00; *it++ = 0x00; *it++ = 0x00; *it++ = 0x00;
 
+    // On Ver1.20 DLES0, opcode 0x2c does more than report device info:
+    // it arms the EPO transfer state machine and sets its next expected
+    // sector address to 0xe6000. Writing the first chunk of each consecutive
+    // EPO sector advances that address. Without this handshake, the data can
+    // be present in external flash without scheduling the GPS module upload.
+    // Send it only after validating/building the EPO image, before any erase.
+    std::cout << "Preparing AGPS upload (0x2c)..." << std::endl;
+    const std::string epo_device_info = device->readVersion2();
+    std::cout << "AGPS preparation reply: " << epo_device_info << std::endl;
+
     // download data
     writeBlock(mb);
 

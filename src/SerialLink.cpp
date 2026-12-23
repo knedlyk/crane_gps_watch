@@ -82,6 +82,11 @@ std::string SerialLink::readVersion2() {
     std::vector<unsigned char> version;
     sendCommand(0x2c, std::vector<unsigned char>());
     receiveReply(0x2d, version);
+    // Ver1.20 reports nine device-info bytes. Do not start an EPO flash
+    // write on a truncated or unrecognized preparation response.
+    if (version.size() != 9) {
+        throw std::runtime_error("Serial link: unexpected 0x2d device-info reply length");
+    }
     std::stringstream ss;
     for (auto v : version) {
         ss << "."  << std::setfill('0') << std::setw(2) <<  (int)v;
