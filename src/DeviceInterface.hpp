@@ -28,6 +28,10 @@ class DeviceInterface {
     // opcode 0x2c, 0x2d
     virtual std::string readVersion2() = 0;
 
+    // The serial backend queries the AGPS scheduling latch (0x2c/0x2d).
+    // An image file has no GPS module or scheduling latch.
+    virtual void checkEpoUploadStatus(bool /* after_write */) {}
+
     // opcode 0x24, 0x25
     virtual void clearFlash1() = 0;
 

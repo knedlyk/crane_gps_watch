@@ -208,9 +208,7 @@ void Watch::downloadEPO(const std::string& epo_fn) {
     // EPO sector advances that address. Without this handshake, the data can
     // be present in external flash without scheduling the GPS module upload.
     // Send it only after validating/building the EPO image, before any erase.
-    std::cout << "Preparing AGPS upload (0x2c)..." << std::endl;
-    const std::string epo_device_info = device->readVersion2();
-    std::cout << "AGPS preparation reply: " << epo_device_info << std::endl;
+    device->checkEpoUploadStatus(false);
 
     // download data
     writeBlock(mb);
@@ -220,6 +218,9 @@ void Watch::downloadEPO(const std::string& epo_fn) {
     // Update the actual expiry of this EPO file, not the computer's date.
     // The serial backend verifies flash in a fresh session before sending 0x2e.
     try {
+        // Match the official uploader's second 0x2c check before USB disconnect.
+        // Do not change the displayed expiry if scheduling was not confirmed.
+        device->checkEpoUploadStatus(true);
         device->finalizeEpoUpload(mb.id * mb.blockSize, mb.memory,
             static_cast<unsigned char>(epo_eol.tm_year - 100),
             static_cast<unsigned char>(epo_eol.tm_mon + 1),

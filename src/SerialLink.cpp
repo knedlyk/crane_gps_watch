@@ -76,7 +76,7 @@ std::string SerialLink::readVersion() {
 }
 
 
-std::string SerialLink::readVersion2() {
+std::vector<unsigned char> SerialLink::queryVersion2() {
     // This opcode is not implemented in older firmware versions.
     // refer to https://github.com/mru00/crane_gps_watch/issues/16
     std::vector<unsigned char> version;
@@ -87,12 +87,47 @@ std::string SerialLink::readVersion2() {
     if (version.size() != 9) {
         throw std::runtime_error("Serial link: unexpected 0x2d device-info reply length");
     }
+    return version;
+}
+
+std::string SerialLink::readVersion2() {
+    const auto version = queryVersion2();
     std::stringstream ss;
     for (auto v : version) {
         ss << "."  << std::setfill('0') << std::setw(2) <<  (int)v;
     }
     return ss.str();
 }
+void SerialLink::checkEpoUploadStatus(bool after_write) {
+    // Ver1.20 DLES0: the first byte is the AGPS scheduling latch.
+    // 0x2c arms the transfer if the latch and state permit it.
+    // After 14 consecutive sector writes, the firmware sets the latch.
+    std::cout << (after_write ? "Checking AGPS scheduling latch (0x2c)..."
+                              : "Preparing AGPS upload (0x2c)...") << std::endl;
+    const auto reply = queryVersion2();
+    std::ostringstream status;
+    status << std::hex << std::setfill('0');
+    for (auto byte : reply) {
+        status << ' ' << std::setw(2) << static_cast<unsigned>(byte);
+    }
+    std::cout << "AGPS status (0x2d):" << status.str() << std::endl;
+    if (reply[0] > 1) {
+        throw std::runtime_error("Serial link: unexpected AGPS scheduling status");
+    }
+    if (!after_write && reply[0] != 0) {
+        throw std::runtime_error("AGPS scheduling latch already set (0x01); "
+            "no EPO sectors erased or written. Try after the watch passes midnight");
+    }
+    if (after_write && reply[0] != 1) {
+        throw std::runtime_error("AGPS scheduling latch did not change to 0x01; "
+            "GPS-module transfer was not confirmed as scheduled");
+    }
+    std::cout << (after_write
+        ? "AGPS scheduling latch set; GPS-module packet acceptance not verified."
+        : "AGPS scheduling latch clear; proceeding with EPO flash write.")
+        << std::endl;
+}
+
 void SerialLink::clearFlash1() {
     //std::cerr << "sending clear1 0x24" << std::endl;
     std::vector<unsigned char> tmp(0);

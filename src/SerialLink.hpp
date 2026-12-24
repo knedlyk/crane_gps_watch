@@ -21,6 +21,7 @@ class SerialLink : public DeviceInterface {
     void writeMemory(unsigned addr, unsigned count, unsigned char* it) override ;
     std::string readVersion() override;
     std::string readVersion2() override;
+    void checkEpoUploadStatus(bool after_write) override;
     void clearFlash1() override;
     void clearFlash2(unsigned int segment) override;
     void setEpoEol(unsigned char year, unsigned char month, unsigned char day) override;
@@ -30,6 +31,7 @@ class SerialLink : public DeviceInterface {
 
   private:
 
+    std::vector<unsigned char> queryVersion2();
     void sendCommand(const unsigned char opcode, const std::vector<unsigned char>& payload);
     void receiveReply(const unsigned char opcode, std::vector<unsigned char>& target);
     unsigned char expect(unsigned char val, const std::string& desc);
